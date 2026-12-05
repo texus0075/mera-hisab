@@ -10,7 +10,14 @@ import {
   Moon,
   Cloud,
 } from 'lucide-react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import {
   deleteAllUserEntriesCloud,
@@ -87,6 +94,18 @@ export default function App() {
       themeMeta.setAttribute('content', isDark ? '#050507' : '#0F766E');
     }
   }, [ledger.settings.theme]);
+
+  // Handle redirect-based Google Sign-In result on mobile/popup-blocked browsers
+  useEffect(() => {
+    void getRedirectResult(auth).catch((err: unknown) => {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/unauthorized-domain') {
+        setCloudError(
+          `Domain "${window.location.hostname}" Firebase Authorized Domains mein add nahi hai.`
+        );
+      }
+    });
+  }, []);
 
   // Firebase Auth listener + real-time Cloud Firestore subscription
   useEffect(() => {
@@ -212,7 +231,20 @@ export default function App() {
 
   const handleSignInGoogle = async () => {
     setCloudError(null);
-    await signInWithPopup(auth, googleProvider);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        const msg = `Domain "${window.location.hostname}" Firebase Authorized Domains mein add nahi hai.`;
+        setCloudError(msg);
+      }
+      throw err;
+    }
   };
 
   const handleSignOutGoogle = async () => {
@@ -395,11 +427,29 @@ export default function App() {
     }
   };
 
-  const handleRestoreJson = (restored: LedgerData) => {
-    setLedger(restored);
+  const handleRestoreJson = (restored: LedgerData, mode: 'merge' | 'replace' = 'merge') => {
+    let finalEntries: Record<string, DayEntry> = restored.entries;
+    setLedger((prev) => {
+      const baseEntries = prev.isSampleSeeded || mode === 'replace' ? {} : prev.entries;
+      finalEntries = { ...baseEntries, ...restored.entries };
+      return {
+        ...restored,
+        entries: finalEntries,
+        isSampleSeeded: false,
+      };
+    });
+
+    const sortedDates = Object.keys(restored.entries).sort();
+    if (sortedDates.length > 0) {
+      const latest = parseDateKey(sortedDates[sortedDates.length - 1]);
+      setViewYear(latest.year);
+      setViewMonth(latest.month);
+      setSelectedDate(sortedDates[sortedDates.length - 1]);
+    }
+
     if (cloudUser && cloudReady) {
       void saveUserSettingsCloud(cloudUser.uid, restored.settings).catch(() => {});
-      void uploadEntriesBatchToCloud(cloudUser.uid, restored.entries, knownCloudDatesRef.current).catch(
+      void uploadEntriesBatchToCloud(cloudUser.uid, finalEntries, knownCloudDatesRef.current).catch(
         () => {
           setCloudError('JSON restore ho gaya, par cloud sync mein dikkat aayi.');
         }
@@ -537,16 +587,17 @@ export default function App() {
                 onClick={() => setBackupOpen(true)}
                 data-testid="mobile-settings-btn"
                 aria-label="Backup aur settings kholein"
-                className={`relative flex h-10 w-10 items-center justify-center rounded-xl border bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 ${
+                className={`relative flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                   cloudUser
-                    ? 'border-teal-300 dark:border-teal-700'
-                    : 'border-slate-200 dark:border-zinc-700'
+                    ? 'border-teal-300 dark:border-teal-700 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
+                    : 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800'
                 }`}
               >
                 <Settings className="h-4 w-4" />
+                {!cloudUser && <span>Login</span>}
                 {cloudUser && (
                   <span
-                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500"
+                    className="h-2 w-2 rounded-full bg-emerald-500"
                     aria-hidden="true"
                   />
                 )}

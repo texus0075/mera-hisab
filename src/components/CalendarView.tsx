@@ -161,13 +161,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         aria-label="Mahine ka live total"
         data-testid="month-summary-strip"
       >
-        {/* Total Kamai with distinct Emerald Cash & Sky Online */}
+        {/* Total Kamai with distinct Emerald Cash & Sky Online + Split Bar */}
         <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 px-3.5 sm:px-4 py-3.5 shadow-sm">
           <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Total Kamai</p>
           <p className="mt-1 font-mono text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
             {formatINR(monthSummary.totalIncome)}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
+          <div className="mt-1.5 h-1.5 w-full rounded-full bg-sky-200 dark:bg-sky-900/60 overflow-hidden">
+            <div
+              className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all"
+              style={{
+                width: `${
+                  monthSummary.totalIncome > 0
+                    ? Math.round((monthSummary.cash / monthSummary.totalIncome) * 100)
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               Cash {formatINR(monthSummary.cash, { compact: true })}
             </span>

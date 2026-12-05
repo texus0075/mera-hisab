@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { DayEntry, LedgerData, ThemeMode } from '../types/ledger';
-import { parseBackupJson, parseLedgerCsv } from '../utils/ledger';
+import { formatINR, parseBackupJson, parseLedgerCsv } from '../utils/ledger';
 
 interface BackupModalProps {
   data: LedgerData;
@@ -22,7 +22,7 @@ interface BackupModalProps {
   onSignInGoogle: () => Promise<void>;
   onSignOutGoogle: () => Promise<void>;
   onClose: () => void;
-  onRestore: (nextData: LedgerData) => void;
+  onRestore: (nextData: LedgerData, mode?: 'merge' | 'replace') => void;
   onImportCsvEntries: (entries: Record<string, DayEntry>) => void;
   onResetAll: () => void;
   onChangeThreshold: (threshold: 100 | 150) => void;
@@ -50,6 +50,13 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   );
   const [confirmClear, setConfirmClear] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [pendingJson, setPendingJson] = useState<{
+    fileName: string;
+    parsed: LedgerData;
+    dates: string[];
+    totalCash: number;
+    totalOnline: number;
+  } | null>(null);
 
   const entryCount = Object.keys(data.entries).length;
 
@@ -62,11 +69,24 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         type: 'ok',
         text: 'Google Cloud Backup chalu ho gaya! Ab aapka data delete nahi hoga.',
       });
-    } catch {
-      setStatusMessage({
-        type: 'err',
-        text: 'Google Login pura nahi hua. Dobara koshish karein.',
-      });
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        setStatusMessage({
+          type: 'err',
+          text: `Domain "${window.location.hostname}" Firebase Authorized Domains mein add nahi hai. Neeche diye link se add karein ya concise-rhino-bdrm3.web.app par kholein.`,
+        });
+      } else if (code === 'auth/popup-closed-by-user') {
+        setStatusMessage({
+          type: 'err',
+          text: 'Google login popup band ho gaya. Dobara click karke apna Gmail chunein.',
+        });
+      } else {
+        setStatusMessage({
+          type: 'err',
+          text: err instanceof Error ? err.message : 'Google Login pura nahi hua. Dobara koshish karein.',
+        });
+      }
     } finally {
       setAuthBusy(false);
     }
@@ -106,17 +126,38 @@ export const BackupModal: React.FC<BackupModalProps> = ({
       const text = typeof reader.result === 'string' ? reader.result : '';
       const result = parseBackupJson(text);
       if (!result.ok) {
+        setPendingJson(null);
         setStatusMessage({ type: 'err', text: result.error });
       } else {
-        onRestore({ ...result.data, isSampleSeeded: false });
-        setStatusMessage({
-          type: 'ok',
-          text: `${Object.keys(result.data.entries).length} din ka JSON backup wapas aa gaya!`,
+        const dates = Object.keys(result.data.entries).sort();
+        let totalCash = 0;
+        let totalOnline = 0;
+        for (const key of dates) {
+          totalCash += result.data.entries[key]?.cash ?? 0;
+          totalOnline += result.data.entries[key]?.online ?? 0;
+        }
+        setPendingJson({
+          fileName: file.name,
+          parsed: { ...result.data, isSampleSeeded: false },
+          dates,
+          totalCash,
+          totalOnline,
         });
+        setStatusMessage(null);
       }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const applyPendingJson = (mode: 'merge' | 'replace') => {
+    if (!pendingJson) return;
+    onRestore(pendingJson.parsed, mode);
+    setStatusMessage({
+      type: 'ok',
+      text: `${pendingJson.dates.length} din ka JSON backup (${mode === 'merge' ? 'Merge' : 'Replace'}) safalta se lag gaya!`,
+    });
+    setPendingJson(null);
   };
 
   const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -220,7 +261,19 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           )}
 
           {cloudError && (
-            <p className="text-xs font-medium text-rose-700 dark:text-rose-400">{cloudError}</p>
+            <div className="space-y-1 text-xs font-medium text-rose-700 dark:text-rose-400">
+              <p>{cloudError}</p>
+              {cloudError.includes('Authorized Domains') && (
+                <a
+                  href="https://console.firebase.google.com/project/concise-rhino-bdrm3/authentication/settings"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block underline text-teal-700 dark:text-teal-300"
+                >
+                  Firebase Authorized Domains kholein →
+                </a>
+              )}
+            </div>
           )}
         </div>
 
@@ -330,6 +383,50 @@ export const BackupModal: React.FC<BackupModalProps> = ({
               aria-label="Backup JSON file chunein"
             />
           </div>
+
+          {pendingJson && (
+            <div className="rounded-xl border border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-3 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-teal-950 dark:text-teal-200 truncate">
+                  JSON Preview: {pendingJson.fileName}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPendingJson(null)}
+                  className="text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-700 dark:text-zinc-300">
+                <span>Din: <strong>{pendingJson.dates.length}</strong></span>
+                <span>
+                  Dates:{' '}
+                  <strong>
+                    {pendingJson.dates[0] ?? '—'} → {pendingJson.dates[pendingJson.dates.length - 1] ?? '—'}
+                  </strong>
+                </span>
+                <span>Cash: <strong className="font-mono">{formatINR(pendingJson.totalCash)}</strong></span>
+                <span>Online: <strong className="font-mono">{formatINR(pendingJson.totalOnline)}</strong></span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyPendingJson('merge')}
+                  className="min-h-[38px] rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold px-2.5 py-1.5"
+                >
+                  Merge (Purana + Naya)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPendingJson('replace')}
+                  className="min-h-[38px] rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-semibold px-2.5 py-1.5"
+                >
+                  Replace (Sirf JSON)
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {statusMessage && (
