@@ -1,0 +1,166 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateId(dateId) {
+      return dateId is string && dateId.size() == 10 && dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidMoney(val) {
+      return (val is int || val is float) && val >= 0 && val <= 10000000;
+    }
+
+    function isValidBigExpenseItem(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'amount', 'note', 'source']) &&
+        item.keys().hasOnly(['id', 'amount', 'note', 'source']) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 64 &&
+        isValidMoney(item.amount) &&
+        item.note is string && item.note.size() <= 120 &&
+        item.source is string && item.source in ['self', 'shop'];
+    }
+
+    function isValidBigExpenseList(list) {
+      return list is list &&
+        list.size() <= 30 &&
+        (list.size() == 0 || isValidBigExpenseItem(list[0]));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'bigExpenseThreshold', 'theme', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'bigExpenseThreshold', 'theme', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.bigExpenseThreshold is int && data.bigExpenseThreshold in [100, 150] &&
+        data.theme is string && data.theme.size() <= 10 && data.theme in ['light', 'dark'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDayEntry(data, userId, dateId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'cash', 'online', 'shopSetAside',
+          'dayExpense', 'bigExpenses', 'note', 'holidayMode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'date', 'cash', 'online', 'shopSetAside',
+          'dayExpense', 'bigExpenses', 'note', 'holidayMode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        data.date is string && data.date == dateId && isValidDateId(data.date) &&
+        isValidMoney(data.cash) &&
+        isValidMoney(data.online) &&
+        isValidMoney(data.shopSetAside) &&
+        isValidMoney(data.dayExpense) &&
+        isValidBigExpenseList(data.bigExpenses) &&
+        data.note is string && data.note.size() <= 200 &&
+        data.holidayMode is string && data.holidayMode.size() <= 12 && data.holidayMode in ['auto', 'holiday', 'working'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function ownsParentProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        userId == request.auth.uid &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bigExpenseThreshold', 'theme', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /entries/{dateId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidDateId(dateId) &&
+          userId == request.auth.uid &&
+          (resource == null || existing().ownerId == request.auth.uid) &&
+          ownsParentProfile(userId);
+
+        allow list: if isVerifiedUser() &&
+          userId == request.auth.uid &&
+          existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidDateId(dateId) &&
+          userId == request.auth.uid &&
+          isValidDayEntry(incoming(), userId, dateId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          ownsParentProfile(userId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidDateId(dateId) &&
+          isValidDayEntry(incoming(), userId, dateId) &&
+          userId == request.auth.uid &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().date == existing().date &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cash', 'online', 'shopSetAside', 'dayExpense',
+            'bigExpenses', 'note', 'holidayMode', 'updatedAt'
+          ]) &&
+          ownsParentProfile(userId);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidDateId(dateId) &&
+          userId == request.auth.uid &&
+          existing().ownerId == request.auth.uid &&
+          ownsParentProfile(userId);
+      }
+    }
+  }
+}

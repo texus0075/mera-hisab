@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "databaseId": "ai-studio-merahisabdailyle-a687e0af-ba96-4d2d-afc8-aca4e3db5266",
+    "rules": "firestore.rules",
+    "edition": "ENTERPRISE",
+    "dataAccessMode": "FIRESTORE_NATIVE"
+  }
+}

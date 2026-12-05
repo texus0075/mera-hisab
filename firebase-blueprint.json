@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "UserLedgerProfile": {
+      "title": "UserLedgerProfile",
+      "description": "Private personal ledger settings and root ownership anchor for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "bigExpenseThreshold": {
+          "type": "number",
+          "enum": [100, 150],
+          "description": "Bada Kharch threshold in INR (100 or 150)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 10,
+          "description": "UI theme preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "bigExpenseThreshold", "theme", "createdAt", "updatedAt"]
+    },
+    "LedgerDayEntry": {
+      "title": "LedgerDayEntry",
+      "description": "Single day salon accounting record storing cash, online, shop fund, daily expense, and big expenses.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching parent userId."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO date key YYYY-MM-DD."
+        },
+        "cash": {
+          "type": "number",
+          "description": "Cash earned during the day."
+        },
+        "online": {
+          "type": "number",
+          "description": "Online / UPI earned during the day."
+        },
+        "shopSetAside": {
+          "type": "number",
+          "description": "Amount set aside for Shop Fund / Galla."
+        },
+        "dayExpense": {
+          "type": "number",
+          "description": "Small daily expense (Din Kharch)."
+        },
+        "bigExpenses": {
+          "type": "array",
+          "description": "Bounded list (max 30) of additional big expenses for the date."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional note for the day."
+        },
+        "holidayMode": {
+          "type": "string",
+          "enum": ["auto", "holiday", "working"],
+          "maxLength": 12,
+          "description": "Holiday mode: auto (Tuesdays off), holiday, or working."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "cash",
+        "online",
+        "shopSetAside",
+        "dayExpense",
+        "bigExpenses",
+        "note",
+        "holidayMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLedgerProfile" },
+      "description": "Private user ledger profile and settings anchor."
+    },
+    "/users/{userId}/entries/{dateId}": {
+      "schema": { "$ref": "#/entities/LedgerDayEntry" },
+      "description": "Private daily salon ledger entries owned exclusively by userId."
+    }
+  }
+}
