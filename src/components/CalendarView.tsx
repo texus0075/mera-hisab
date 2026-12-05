@@ -77,18 +77,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Month & Year Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111214] px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111214] px-3 sm:px-4 py-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             type="button"
             onClick={handlePrevMonth}
             aria-label="Pichla mahina"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
             <label htmlFor="month-select" className="sr-only">
               Mahina chunein
             </label>
@@ -96,7 +96,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               id="month-select"
               value={month}
               onChange={(e) => onChangeMonth(year, Number(e.target.value))}
-              className="min-h-[40px] rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 px-3 py-1.5 font-display text-sm font-bold text-slate-900 dark:text-zinc-100 focus:border-teal-600 focus:outline-none"
+              className="min-h-[38px] rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 px-2.5 sm:px-3 py-1.5 font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-zinc-100 focus:border-teal-600 focus:outline-none"
             >
               {MONTH_NAMES.map((name, idx) => (
                 <option key={name} value={idx}>
@@ -112,7 +112,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               id="year-select"
               value={year}
               onChange={(e) => onChangeMonth(Number(e.target.value), month)}
-              className="min-h-[40px] rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 px-3 py-1.5 font-mono text-sm font-semibold text-slate-900 dark:text-zinc-100 tabular-nums focus:border-teal-600 focus:outline-none"
+              className="min-h-[38px] rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 px-2 sm:px-3 py-1.5 font-mono text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100 tabular-nums focus:border-teal-600 focus:outline-none"
             >
               {YEAR_OPTIONS.map((y) => (
                 <option key={y} value={y}>
@@ -126,23 +126,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             type="button"
             onClick={handleNextMonth}
             aria-label="Agla mahina"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
           >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const todayParts = todayKey.split('-').map(Number);
-              if (todayParts.length === 3) {
-                onChangeMonth(todayParts[0], todayParts[1] - 1);
-                onSelectDate(todayKey);
-              }
-            }}
-            className="min-h-[36px] rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/30 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors"
-          >
-            Aaj
+            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
           </button>
         </div>
 

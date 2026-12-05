@@ -46,7 +46,6 @@ import { DayEditor } from './components/DayEditor';
 import { MonthSheetView } from './components/MonthSheetView';
 import { BigExpenseView } from './components/BigExpenseView';
 import { YearlyView } from './components/YearlyView';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { BackupModal } from './components/BackupModal';
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; shortLabel: string; icon: typeof CalendarDays }> = [
@@ -523,7 +522,7 @@ export default function App() {
   const isDark = ledger.settings.theme === 'dark';
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#050507] text-slate-900 dark:text-zinc-100 pb-20 lg:pb-10 transition-colors">
+    <div className="min-h-screen overflow-x-hidden bg-[#F6F7F9] dark:bg-[#050507] text-slate-900 dark:text-zinc-100 pb-20 lg:pb-10 transition-colors">
       {/* Desktop Top Bar (3-zone contract) + Compact Mobile Header (54px) */}
       <header className="sticky top-0 z-30 h-[54px] lg:h-16 border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-[#0B0C0E]/95 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 lg:gap-8 px-4 lg:px-6">
@@ -581,7 +580,6 @@ export default function App() {
             </button>
 
             <div className="lg:hidden flex items-center gap-1.5">
-              <PWAInstallButton compact />
               <button
                 type="button"
                 onClick={() => setBackupOpen(true)}
@@ -629,7 +627,6 @@ export default function App() {
           </div>
 
           <div className="hidden lg:flex items-center gap-2">
-            <PWAInstallButton />
             <button
               type="button"
               onClick={() => setBackupOpen(true)}
